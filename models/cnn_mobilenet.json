@@ -1,0 +1,33 @@
+{
+  "model": "cnn_mobilenet_v2",
+  "classes": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "I",
+    "L",
+    "M",
+    "N",
+    "O",
+    "R",
+    "S",
+    "U",
+    "V",
+    "W"
+  ],
+  "input_size": 128,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "input": "recorte quadrado da mão (square_roi), RGB, NCHW, normalizado",
+  "val_accuracy": 1.0
+}
