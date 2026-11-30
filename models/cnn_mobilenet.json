@@ -6,16 +6,22 @@
     "C",
     "D",
     "E",
+    "F",
+    "G",
     "I",
     "L",
     "M",
     "N",
     "O",
+    "P",
+    "Q",
     "R",
     "S",
+    "T",
     "U",
     "V",
-    "W"
+    "W",
+    "Y"
   ],
   "input_size": 128,
   "mean": [
@@ -29,5 +35,5 @@
     0.225
   ],
   "input": "recorte quadrado da mão (square_roi), RGB, NCHW, normalizado",
-  "val_accuracy": 1.0
+  "val_accuracy": 0.9984639016897081
 }

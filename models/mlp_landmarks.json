@@ -24,5 +24,5 @@
     "Y"
   ],
   "input": "21 landmarks MediaPipe -> normalize_landmarks() -> 63 floats",
-  "val_accuracy": 0.9997083272568178
+  "val_accuracy": 0.9938556067588326
 }
