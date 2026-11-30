@@ -28,9 +28,11 @@ Entrada (webcam / imagem / vídeo / pasta)
  → Detecção da mão (MediaPipe Hands)
  → Recorte da região de interesse (ROI) com margem
  → Pré-processamento:
-     CLAHE / equalização de histograma
-     → segmentação de pele (YCrCb / HSV)
-     → morfologia (erosão e dilatação)
+     CLAHE (canal L do Lab) + histograma antes × depois
+     → suavização gaussiana
+     → segmentação de pele (YCrCb, HSV ou adaptativa pela cor da palma)
+     → morfologia (abertura, fechamento, maior componente, preenchimento)
+     → mão segmentada → bordas (Canny)
      → redimensionamento e normalização
  → Classificação:
      CNN (ONNX via cv2.dnn)  e/ou  MLP sobre os 21 landmarks da mão
@@ -42,10 +44,12 @@ Entrada (webcam / imagem / vídeo / pasta)
 
 | Etapa | Técnica | Conteúdo da disciplina |
 |---|---|---|
-| Realce | CLAHE / equalização de histograma | Transformações de intensidade, histograma |
-| Segmentação | Limiarização de pele em YCrCb/HSV | Imagens coloridas, segmentação |
-| Limpeza da máscara | Erosão, dilatação, abertura e fechamento | Operações morfológicas |
-| Normalização | Redimensionamento e normalização de intensidade | Amostragem, normalização |
+| Realce | CLAHE no canal L (Lab), com histograma antes × depois; opcionalmente antes da detecção da mão | Transformações de intensidade, histograma |
+| Suavização | Filtro gaussiano | Filtragem espacial |
+| Segmentação | Limiarização de pele em YCrCb, HSV, combinada ou **adaptativa** (faixa de Cr/Cb medida na palma, a partir dos landmarks) | Imagens coloridas, segmentação |
+| Limpeza da máscara | Abertura, fechamento, maior componente conexo, preenchimento de buracos (flood fill) | Operações morfológicas |
+| Bordas | Detector de Canny | Detecção de bordas |
+| Normalização | Redimensionamento e normalização min-max | Amostragem, normalização |
 | Reconhecimento | CNN e MLP | Reconhecimento de padrões e classificação |
 | Rastreamento | Landmarks da mão quadro a quadro | Movimento e rastreamento |
 
@@ -58,11 +62,11 @@ Entrada (webcam / imagem / vídeo / pasta)
 
 ## ✅ Requisitos do trabalho
 
-- [ ] Interface gráfica (GUI)
+- [x] Interface gráfica (GUI)
 - [ ] Aplicabilidade prática para usuários finais
-- [ ] Aplicação clara de técnicas de processamento de imagens (filtros, segmentação)
+- [x] Aplicação clara de técnicas de processamento de imagens (filtros, segmentação)
 - [ ] Uso de Deep Learning e/ou CUDA com OpenCV
-- [ ] Suporte a entradas diferentes das testadas (webcam, imagem, vídeo, pasta)
+- [x] Suporte a entradas diferentes das testadas (webcam, imagem, vídeo, pasta)
 - [ ] Vídeo demonstrativo de 30 a 60 segundos, com link neste README
 - [ ] Commits de **todos** os integrantes, com contribuição equilibrada
 - [ ] Repositório com somente código-fonte e dependências (sem dataset ou arquivos pesados)
@@ -125,14 +129,14 @@ Legenda: ⬜ pendente · 🟨 em andamento · ✅ concluído
 ```
 libras-alphabet-recognition/
 ├── src/
-│   ├── preprocessing.py   # CLAHE, segmentação de pele, morfologia, ROI
+│   ├── preprocessing.py   # CLAHE, histograma, suavização, segmentação de pele, morfologia, Canny
 │   ├── detector.py        # detecção da mão e landmarks (MediaPipe)
-│   ├── classifier.py      # inferência CNN (cv2.dnn) e MLP
-│   ├── gui.py             # interface gráfica
+│   ├── classifier.py      # inferência CNN e MLP (ONNX via cv2.dnn), recorte da mão, suavização temporal
+│   ├── words.py           # montagem de palavras (soletração)
+│   ├── gui.py             # interface gráfica (Tkinter)
 │   └── main.py            # ponto de entrada
-├── training/              # scripts de coleta, treino e exportação para ONNX
-├── models/                # modelos leves (.onnx) ou link para download
-├── samples/               # poucas imagens de exemplo para teste
+├── training/              # scripts de extração, treino, avaliação e exportação para ONNX
+├── models/                # modelos leves (.onnx + .json)
 ├── requirements.txt
 └── README.md
 ```
@@ -153,9 +157,24 @@ pip install -r requirements.txt
 
 # 3. Executar
 python src/main.py
+python src/main.py --source 0            # abre direto a webcam 0
+python src/main.py --source foto.jpg     # ou uma imagem, um vídeo ou uma pasta
 ```
 
-**Principais dependências:** Python 3.10+, OpenCV, MediaPipe, NumPy, PyTorch ou TensorFlow (somente para treino).
+Na primeira execução, o MediaPipe baixa o `hand_landmarker.task` (~8 MB) para `models/`, então é preciso internet.
+
+### Interface
+
+- **Entradas:** webcam (com escolha do índice e espelhamento), imagem, vídeo e **pasta** (lote). No lote, se as subpastas tiverem o nome da letra (`A/`, `B/`, …), a acurácia é calculada e os resultados podem ser exportados em CSV.
+- **Visualização:** quadro com o esqueleto da mão, a caixa do recorte e a letra. Abaixo ficam as **9 etapas do processamento de imagem**; clique em uma delas para ampliá-la.
+- **Reconhecimento:** letra estável, confiança, top-3 e comparação lado a lado de todos os modelos de `models/` (letra, confiança e tempo em ms).
+- **Ajustes ao vivo:** parâmetros do CLAHE, do filtro gaussiano, do Canny, do método de segmentação, da morfologia, da janela de votos e do número de quadros para confirmar uma letra.
+- **Palavras:** a letra entra no texto depois de ficar estável. Há histórico de palavras, leitura em voz (pyttsx3, voz pt-BR do Windows), cópia do texto e salvamento em `.txt`.
+- **Exportar:** salvar o quadro anotado e uma prancha com todas as etapas (útil para relatório e slides).
+
+Atalhos: `espaço` insere espaço · `Backspace` apaga · `Del` limpa · `P` pausa · `F` fala o texto · `Ctrl+O` abre imagem · `Ctrl+S` salva o quadro.
+
+**Principais dependências:** Python 3.10–3.12, OpenCV, MediaPipe, NumPy, Pillow, pyttsx3 (opcional, voz). PyTorch só para treinar (`requirements-train.txt`).
 
 ---
 

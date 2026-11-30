@@ -23,80 +23,14 @@ import argparse
 import csv
 import random
 import shutil
-import time
-import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 
 import cv2
-import numpy as np
 
-from common import DATA, MODELS, list_class_dirs, list_images
+from common import DATA, list_class_dirs, list_images
 from classifier import square_roi
-
-TASK_URL = ("https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
-            "hand_landmarker/float16/latest/hand_landmarker.task")
-TASK_PATH = MODELS / "hand_landmarker.task"
-
-
-class HandLandmarks:
-    """Detecta uma mão e devolve 21 landmarks normalizados (x, y, z).
-
-    ``video=True`` ativa o rastreamento entre quadros (webcam/vídeo): mais
-    rápido e estável, mas os quadros precisam chegar em ordem.
-    """
-
-    def __init__(self, min_conf: float = 0.5, video: bool = False):
-        self.video = video
-        self._t0 = None
-        import mediapipe as mp
-
-        self._legacy = None
-        if hasattr(mp, "solutions") and hasattr(mp.solutions, "hands"):
-            self._legacy = mp.solutions.hands.Hands(
-                static_image_mode=not video, max_num_hands=1, min_detection_confidence=min_conf)
-            return
-        from mediapipe.tasks.python import BaseOptions, vision
-
-        if not TASK_PATH.exists():
-            print(f"Baixando o modelo do MediaPipe para {TASK_PATH} ...")
-            TASK_PATH.parent.mkdir(parents=True, exist_ok=True)
-            urllib.request.urlretrieve(TASK_URL, TASK_PATH)
-        self._mp = mp
-        self._tasks = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(TASK_PATH)),
-            running_mode=vision.RunningMode.VIDEO if video else vision.RunningMode.IMAGE,
-            num_hands=1, min_hand_detection_confidence=min_conf,
-            min_hand_presence_confidence=min_conf, min_tracking_confidence=min_conf))
-
-    def __call__(self, bgr: np.ndarray):
-        """Retorna (landmarks (21,3), 'Left'/'Right') ou (None, None)."""
-        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        if self._legacy is not None:
-            res = self._legacy.process(rgb)
-            if not res.multi_hand_landmarks:
-                return None, None
-            lms = res.multi_hand_landmarks[0].landmark
-            hand = res.multi_handedness[0].classification[0].label
-        else:
-            image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
-            if self.video:  # timestamps crescentes em ms, exigidos pelo modo VIDEO
-                now = time.perf_counter()
-                self._t0 = self._t0 if self._t0 is not None else now
-                self._last_ts = max(int((now - self._t0) * 1000), getattr(self, "_last_ts", -1) + 1)
-                res = self._tasks.detect_for_video(image, self._last_ts)
-            else:
-                res = self._tasks.detect(image)
-            if not res.hand_landmarks:
-                return None, None
-            lms = res.hand_landmarks[0]
-            hand = res.handedness[0][0].category_name
-        return np.array([[p.x, p.y, p.z] for p in lms], dtype=np.float32), hand
-
-
-def imread(path: Path):
-    """cv2.imread que aceita caminhos com acentos no Windows."""
-    return cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
+from detector import HandLandmarks, imread  # noqa: F401 (reexportado)
 
 
 def _split_keys(keys, val: float, test: float, rng: random.Random) -> dict:

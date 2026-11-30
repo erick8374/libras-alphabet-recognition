@@ -1,4 +1,6 @@
-# Aplicação (inferência)
+# Aplicação (inferência + interface)
 numpy>=1.26
 opencv-python>=4.9
 mediapipe>=0.10.14
+pillow>=10.0
+pyttsx3>=2.90      # leitura em voz (opcional: sem ele a interface funciona, só não fala)

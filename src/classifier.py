@@ -69,15 +69,12 @@ def landmarks_to_pixels(landmarks, width: int, height: int) -> np.ndarray:
     return pts * np.array([width, height], dtype=np.float32)
 
 
-def square_roi(image: np.ndarray, landmarks, margin: float = 0.25) -> np.ndarray | None:
-    """Recorta um quadrado em torno da mão, com margem, a partir dos landmarks.
+def square_roi_box(shape, landmarks, margin: float = 0.25) -> tuple[int, int, int] | None:
+    """Caixa quadrada (left, top, lado) em pixels usada por ``square_roi``.
 
-    ``landmarks`` pode estar normalizado (0..1, padrão MediaPipe) ou em pixels.
-    Regiões fora da imagem são preenchidas por replicação da borda, para que
-    o recorte continue quadrado e centrado na mão. Retorna ``None`` se a caixa
-    for degenerada.
+    Pode sair dos limites da imagem; ``square_roi`` completa com a borda.
     """
-    h, w = image.shape[:2]
+    h, w = shape[:2]
     pts = np.asarray(landmarks, dtype=np.float32).reshape(NUM_LANDMARKS, -1)[:, :2]
     if pts.max() <= 1.5:  # coordenadas normalizadas
         pts = pts * np.array([w, h], dtype=np.float32)
@@ -89,7 +86,22 @@ def square_roi(image: np.ndarray, landmarks, margin: float = 0.25) -> np.ndarray
         return None
     cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
     left, top = int(round(cx - side / 2)), int(round(cy - side / 2))
-    side = int(round(side))
+    return left, top, int(round(side))
+
+
+def square_roi(image: np.ndarray, landmarks, margin: float = 0.25) -> np.ndarray | None:
+    """Recorta um quadrado em torno da mão, com margem, a partir dos landmarks.
+
+    ``landmarks`` pode estar normalizado (0..1, padrão MediaPipe) ou em pixels.
+    Regiões fora da imagem são preenchidas por replicação da borda, para que
+    o recorte continue quadrado e centrado na mão. Retorna ``None`` se a caixa
+    for degenerada.
+    """
+    h, w = image.shape[:2]
+    box = square_roi_box(image.shape, landmarks, margin)
+    if box is None:
+        return None
+    left, top, side = box
 
     pad_l, pad_t = max(0, -left), max(0, -top)
     pad_r, pad_b = max(0, left + side - w), max(0, top + side - h)
@@ -118,7 +130,8 @@ def cuda_available() -> bool:
 
 
 def _load_net(onnx_path: Path, use_cuda: bool) -> tuple[cv2.dnn.Net, str]:
-    net = cv2.dnn.readNetFromONNX(str(onnx_path))
+    # Lido pelos bytes: o OpenCV no Windows não abre caminhos com acentos (ex.: "Área de Trabalho").
+    net = cv2.dnn.readNetFromONNX(np.fromfile(str(onnx_path), dtype=np.uint8))
     if use_cuda and cuda_available():
         net.setPreferableBackend(cv2.dnn.DNN_BACKEND_CUDA)
         net.setPreferableTarget(cv2.dnn.DNN_TARGET_CUDA)
