@@ -4,7 +4,6 @@ __pycache__/
 *.pyc
 
 # Dataset e saídas geradas (não vão para o repositório)
-data/
 *.pt
 *.pth
 models/hand_landmarker.task
