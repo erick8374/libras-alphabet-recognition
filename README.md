@@ -4,7 +4,7 @@ Trabalho prático de **CCC309 – Processamento de Imagens e Visão Computaciona
 
 **Equipe:** Érick L. de Paula · Ana V. R. Vagner · Pedro K. dos Santos
 
-📹 **Vídeo demonstrativo:** _[link do vídeo]_
+📹 **Vídeo demonstrativo:** [_\[link do vídeo\]_](https://youtu.be/kT9wzr4fGkA)
 
 ---
 
